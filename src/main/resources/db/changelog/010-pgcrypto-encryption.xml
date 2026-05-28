@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 010: pgcrypto extension + colonnes chiffrées
+         NFR-13: Data encrypted at rest in PostgreSQL
+         Expand-contract pattern (H10): colonnes _encrypted AJOUTÉES
+         sans supprimer les colonnes en clair existantes.
+         La migration vers données uniquement chiffrées = Phase 2.
+         ================================================================ -->
+    <changeSet id="010-pgcrypto-encryption" author="lepetit-story-1.4">
+        <comment>
+            Activer pgcrypto extension PostgreSQL pour le chiffrement colonne.
+            NFR-13 : Chiffrement au repos via pgp_sym_encrypt/pgp_sym_decrypt.
+            Expand-contract (H10) : on ajoute des colonnes _encrypted,
+            on ne supprime PAS les colonnes en clair.
+        </comment>
+        <sql>
+            CREATE EXTENSION IF NOT EXISTS pgcrypto;
+        </sql>
+    </changeSet>
+
+    <changeSet id="010-vendor-phone-encrypted" author="lepetit-story-1.4">
+        <comment>
+            Ajouter colonne chiffrée pour phone_number (donnée sensible).
+            La colonne en clair phone_number est conservée (expand-contract H10).
+            La clé de chiffrement est fournie via DB_ENCRYPTION_KEY variable d'environnement.
+        </comment>
+        <addColumn tableName="vendor_phone_numbers">
+            <column name="phone_number_encrypted" type="BYTEA">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="010-vendor-business-name-encrypted" author="lepetit-story-1.4">
+        <comment>
+            Ajouter colonne chiffrée pour business_name (donnée sensible).
+            La colonne en clair business_name est conservée (expand-contract H10).
+        </comment>
+        <addColumn tableName="vendors">
+            <column name="business_name_encrypted" type="BYTEA">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

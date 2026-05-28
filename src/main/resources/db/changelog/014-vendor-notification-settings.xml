@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 014: vendor_notification_settings
+         Story 3.6 — Configurer rapports (FR-18, UX-DR-5, UX-DR-8)
+
+         Table de configuration des rapports automatiques WhatsApp.
+         Une ligne par vendeur (vendor_id UNIQUE).
+
+         Créée en lazy : première utilisation via le menu admin "4️⃣ Configurer
+         les rapports" crée la ligne avec les valeurs par défaut.
+
+         H18: Toute modification de cette table invalide Redis immédiatement.
+         ARCH-12: Expand-Contract — table additive, backward-compatible.
+         ================================================================ -->
+    <changeSet id="014-vendor-notification-settings" author="lepetit-story-3.6">
+        <createTable tableName="vendor_notification_settings">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false"
+                             unique="true"
+                             uniqueConstraintName="uq_vns_vendor_id"
+                             foreignKeyName="fk_vns_vendor"
+                             references="vendors(id)"/>
+            </column>
+
+            <!-- Rapport journalier -->
+            <column name="daily_report_enabled" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="daily_report_time" type="VARCHAR(5)" defaultValue="'07:00'">
+                <!-- format 'HH:MM' -->
+            </column>
+
+            <!-- Rapport hebdomadaire -->
+            <column name="weekly_report_enabled" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="weekly_report_day" type="VARCHAR(10)" defaultValue="'FRIDAY'">
+                <!-- 'MONDAY'..'SUNDAY' -->
+            </column>
+            <column name="weekly_report_time" type="VARCHAR(5)" defaultValue="'19:00'"/>
+
+            <!-- Destinataire rapport (NULL = numéro principal du shop) -->
+            <column name="report_recipient_number" type="VARCHAR(20)"/>
+
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 003: vendor_catalogue
+         Pricing source of truth — Backend Authority (ARCH-1)
+         Includes oversell fields (FR-19): allow_oversell + max_oversell_qty
+         ================================================================ -->
+    <changeSet id="003-vendor-catalogue" author="lepetit-story-1.1">
+        <createTable tableName="vendor_catalogue">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_vc_vendor"
+                             references="vendors(id)"/>
+            </column>
+            <column name="article_id" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="article_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Prices stored as INT (FCFA — no cents in Cameroonian market) -->
+            <column name="base_price" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cost_price" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- margin in percentage: 8.0 = 8% -->
+            <column name="margin_min" type="DECIMAL(3,1)"/>
+            <column name="margin_max" type="DECIMAL(3,1)"/>
+            <column name="stock_quantity" type="INT"/>
+            <!-- volume_breakpoints: [{"qty": 10, "discount": 2}, ...] -->
+            <column name="volume_breakpoints" type="JSON"/>
+            <!-- Oversell configuration (FR-19) — managed per article -->
+            <column name="allow_oversell" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="max_oversell_qty" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- Unique constraint: one entry per vendor+article -->
+        <addUniqueConstraint tableName="vendor_catalogue"
+                             columnNames="vendor_id, article_id"
+                             constraintName="uq_vc_vendor_article"/>
+
+        <createIndex tableName="vendor_catalogue" indexName="idx_vc_vendor">
+            <column name="vendor_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

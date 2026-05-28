@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 006: orders
+         FR-12/FR-13: Order capture + CaD lifecycle tracking
+         NFR-10: Zero data loss — pessimistic lock enforced in Story 1.4
+         ================================================================ -->
+    <changeSet id="006-orders" author="lepetit-story-1.1">
+        <validCheckSum>9:7e6bee4ad02103e6256209b124dcf77a</validCheckSum>
+        <createTable tableName="orders">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="negotiation_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_ord_negotiation"
+                             references="negotiations(id)"/>
+            </column>
+            <column name="client_id" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_ord_vendor"
+                             references="vendors(id)"/>
+            </column>
+            <column name="article_id" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- agreed_price in INT (FCFA) — NFR-14: never in plaintext logs -->
+            <column name="agreed_price" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_amount" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="delivery_address" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- FR-15: Multi-city routing -->
+            <column name="delivery_city" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- same_day | next_day -->
+            <column name="delivery_preference" type="VARCHAR(20)"/>
+            <!-- Lifecycle: PENDING → DELIVERED → COMPLETED | CANCELLED -->
+            <column name="status" type="VARCHAR(20)" defaultValue="PENDING">
+                <constraints nullable="false"/>
+            </column>
+            <!-- F-9: Java LocalDateTime.now() est la source de vérité — pas de DEFAULT SQL -->
+            <column name="order_placed_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="delivery_date" type="TIMESTAMP"/>
+            <column name="completion_date" type="TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

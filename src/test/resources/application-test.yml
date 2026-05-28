@@ -1,0 +1,30 @@
+# Story 1.4 — JWT secret pour les tests
+otp:
+  jwt:
+    secret: test-jwt-secret-key-min-32-chars-for-testing!!
+
+spring:
+  # Tests d'intégration — utilise la DB PostgreSQL lancée par docker-compose
+  # Lancement : docker-compose up -d
+  # Puis : ./mvnw test
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:lepetit}
+    username: ${DB_USER:lepetit}
+    password: ${DB_PASSWORD:lepetit}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 10000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db-changelog-master.xml
+  # Story 1.2: Redis désactivé dans le profil test pour les tests d'intégration DB
+  # Les tests unitaires PricingService mockent Redis directement
+  # Les tests NegotiateController mockeront le NegotiationService
+  cache:
+    type: none
+

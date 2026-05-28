@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 011: Epic 3 Schema Evolution — Expand-Contract
+         Ajoute colonnes et index anticipés pour Epic 3.
+         Pattern expand-contract (H10) : AUCUNE colonne supprimée.
+
+         Colonnes ajoutées :
+         - vendor_admin_sessions.session_timeout_minutes (INT DEFAULT 10)
+              FR-20 : paramétrage du timeout de session admin WhatsApp (ARCH-14).
+              Valeur par défaut = 10 minutes comme spécifié dans les ACs Epic 3.
+         - no_respond_list.reason (VARCHAR(200) nullable)
+              FR-21 : raison optionnelle du blocage (traçabilité admin).
+
+         Index ajoutés :
+         - idx_oc_vendor_id sur oversell_config(vendor_id)
+              H15 : recherche rapide du config oversell par vendeur.
+         - idx_vas_updated_at sur vendor_admin_sessions(updated_at)
+              Nettoyage périodique des sessions admin expirées (> session_timeout_minutes).
+         ================================================================ -->
+
+    <!-- vendor_admin_sessions : paramétrage du timeout de session admin WhatsApp (FR-20, ARCH-14)
+         La valeur par défaut 10 est conforme à la spec Epic 3 : "Timeout 10min d'inactivité" -->
+    <changeSet id="011-add-session-timeout" author="lepetit-story-1.5">
+        <comment>
+            Ajoute session_timeout_minutes pour le paramétrage du timeout admin WhatsApp.
+            Valeur par défaut 10 minutes (conforme ARCH-14 / FR-20 specs).
+            Expand-Contract : addColumn uniquement, aucune colonne supprimée.
+        </comment>
+        <addColumn tableName="vendor_admin_sessions">
+            <column name="session_timeout_minutes" type="INT" defaultValueNumeric="10">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <!-- no_respond_list : raison optionnelle du blocage (FR-21)
+         Permet au vendeur de documenter POURQUOI un numéro est bloqué
+         (ex: "spam", "impayé", "harcèlement"). Champ optionnel. -->
+    <changeSet id="011-add-no-respond-reason" author="lepetit-story-1.5">
+        <comment>
+            Ajoute reason pour la traçabilité des blocages NoRespondList (FR-21).
+            Champ optionnel (nullable) — le vendeur peut ou non documenter la raison.
+            Expand-Contract : addColumn uniquement, aucune colonne supprimée.
+        </comment>
+        <addColumn tableName="no_respond_list">
+            <column name="reason" type="VARCHAR(200)"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- oversell_config : index recherche par vendeur (H15)
+         Requête fréquente : "SELECT * FROM oversell_config WHERE vendor_id = ?"
+         sans cet index → seq scan sur toute la table. -->
+    <changeSet id="011-idx-oversell-vendor" author="lepetit-story-1.5">
+        <comment>
+            Index sur vendor_id pour les requêtes de config oversell par vendeur (H15).
+            Évite un sequential scan quand Epic 3 interroge la config par vendeur.
+        </comment>
+        <createIndex tableName="oversell_config" indexName="idx_oc_vendor_id">
+            <column name="vendor_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- vendor_admin_sessions : index nettoyage sessions expirées
+         Requête de maintenance : "DELETE FROM vendor_admin_sessions
+         WHERE updated_at < NOW() - session_timeout_minutes * INTERVAL '1 minute'"
+         Cet index accélère la recherche des sessions à nettoyer. -->
+    <changeSet id="011-idx-vas-updated-at" author="lepetit-story-1.5">
+        <comment>
+            Index sur updated_at pour le nettoyage périodique des sessions admin expirées.
+            Accélère la purge des sessions > session_timeout_minutes sans activité.
+        </comment>
+        <createIndex tableName="vendor_admin_sessions" indexName="idx_vas_updated_at">
+            <column name="updated_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

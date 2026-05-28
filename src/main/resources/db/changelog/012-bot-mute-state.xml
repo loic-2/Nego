@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 012: Bot Mute State — Hybrid Handoff (FR-8, Story 2.1)
+
+         Table bot_mute_state : persistance de l'état de mute par couple
+         vendeur-client. Utilisé par le mécanisme Hybrid Handoff pour
+         détecter l'intervention humaine du vendeur et stopper le bot.
+
+         Contrainte unique (vendor_id, client_id) : un seul état par couple.
+         Index idx_mute_lookup : lookup rapide (vendor_id, client_id, muted).
+
+         Redis sert de fast-path (TTL 30min), PostgreSQL de source de vérité.
+
+         Pattern expand-contract (ARCH-12, H10) : création de table uniquement.
+         ================================================================ -->
+
+    <changeSet id="012-create-bot-mute-state" author="lepetit-story-2.1">
+        <comment>
+            Crée la table bot_mute_state pour le mécanisme Hybrid Handoff (FR-8).
+            Stocke l'état de mute par couple vendeur-client.
+            - vendor_id + client_id : contrainte UNIQUE (un état par couple)
+            - muted : état actuel (true = bot désactivé pour ce client)
+            - muted_at / muted_by : traçabilité de la mise en mute
+            - unmuted_at / unmuted_by : traçabilité du démutage
+            - created_at / updated_at : timestamps standard
+        </comment>
+        <createTable tableName="bot_mute_state">
+            <column name="id" type="BIGSERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="client_id" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="muted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="muted_at" type="TIMESTAMP"/>
+            <column name="muted_by" type="VARCHAR(50)"/>
+            <column name="unmuted_at" type="TIMESTAMP"/>
+            <column name="unmuted_by" type="VARCHAR(50)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- Contrainte unique : un seul état de mute par couple vendeur-client -->
+    <changeSet id="012-unique-vendor-client" author="lepetit-story-2.1">
+        <comment>
+            Contrainte UNIQUE sur (vendor_id, client_id).
+            Garantit qu'il n'y a qu'un seul enregistrement par couple vendeur-client.
+        </comment>
+        <addUniqueConstraint
+                tableName="bot_mute_state"
+                columnNames="vendor_id, client_id"
+                constraintName="uq_bot_mute_vendor_client"/>
+    </changeSet>
+
+    <!-- Index lookup rapide : recherche par vendor_id + client_id avec filtre muted -->
+    <changeSet id="012-idx-mute-lookup" author="lepetit-story-2.1">
+        <comment>
+            Index pour les lookups rapides de l'état mute.
+            Requête typique : SELECT * FROM bot_mute_state
+            WHERE vendor_id = ? AND client_id = ? AND muted = true
+        </comment>
+        <createIndex
+                tableName="bot_mute_state"
+                indexName="idx_mute_lookup">
+            <column name="vendor_id"/>
+            <column name="client_id"/>
+            <column name="muted"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

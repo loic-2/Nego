@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 004: vendor_personas
+         LLM tone configuration per vendor per client segment
+         ================================================================ -->
+    <changeSet id="004-vendor-personas" author="lepetit-story-1.1">
+        <createTable tableName="vendor_personas">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false" unique="true"
+                             uniqueConstraintName="uq_vp_vendor"
+                             foreignKeyName="fk_vp_vendor"
+                             references="vendors(id)"/>
+            </column>
+            <!-- Baseline tone: professional | friendly | aggressive -->
+            <column name="tone_baseline" type="VARCHAR(20)"/>
+            <!-- Warmth levels 1-5: 1=cold, 5=very warm -->
+            <column name="warmth_level_street_market" type="INT"/>
+            <column name="warmth_level_b2b" type="INT"/>
+            <column name="warmth_level_youth" type="INT"/>
+            <!-- negotiation_tactics: ["scarcity", "loyalty", "alternatives"] -->
+            <column name="negotiation_tactics" type="JSON"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

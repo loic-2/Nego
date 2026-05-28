@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 013: vendor_messages
+         Story 2.6 — Interaction History & Sequential Queue (FR-9, H12)
+
+         Messages envoyés par le vendeur (fromMe=true dans WhatsApp).
+         Fusionnés avec conversations + negotiations pour l'historique LLM.
+
+         NFR-14: message_text ne DOIT JAMAIS apparaître dans les logs.
+         Seulement message_text_hash (SHA-256) pour debug.
+
+         ARCH-12: Expand-Contract — table additive, backward-compatible.
+         Les données seront alimentées par Epic 3 (webhook WhatsApp fromMe=true).
+         ================================================================ -->
+    <changeSet id="013-vendor-messages" author="lepetit-story-2.6">
+        <createTable tableName="vendor_messages">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="conversation_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_vm_conversation"
+                             references="conversations(id)"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_vm_vendor"
+                             references="vendors(id)"/>
+            </column>
+            <column name="client_id" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- NFR-14: JAMAIS en clair dans les logs -->
+            <column name="message_text" type="TEXT"/>
+            <column name="message_type" type="VARCHAR(10)" defaultValue="text"/>
+            <column name="is_from_me" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="whatsapp_message_id" type="VARCHAR(100)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- Index pour récupération rapide de l'historique par conversation (FR-9) -->
+        <createIndex indexName="idx_vm_conversation"
+                     tableName="vendor_messages">
+            <column name="conversation_id"/>
+            <column name="created_at"/>
+        </createIndex>
+
+        <!-- Index pour lookup par client+vendeur -->
+        <createIndex indexName="idx_vm_client_vendor"
+                     tableName="vendor_messages">
+            <column name="client_id"/>
+            <column name="vendor_id"/>
+        </createIndex>
+
+        <!-- Index unique pour déduplication WhatsApp -->
+        <createIndex indexName="idx_vm_whatsapp_id"
+                     tableName="vendor_messages"
+                     unique="true">
+            <column name="whatsapp_message_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- Rollback: supprimer la table vendor_messages -->
+    <changeSet id="013-vendor-messages-rollback" author="lepetit-story-2.6" runOnChange="false">
+        <rollback>
+            <dropTable tableName="vendor_messages"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

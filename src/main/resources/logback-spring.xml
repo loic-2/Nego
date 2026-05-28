@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!--
+        Structured JSON logging — NFR-14 compliant.
+        Format: JSON to stdout, compatible with ELK/CloudWatch log ingestion.
+        CRITICAL: Price values (base_price, suggested_price, etc.) MUST NEVER appear
+        in log output — enforced by toString() overrides in domain entities.
+    -->
+
+    <springProperty scope="context" name="appName" source="spring.application.name" defaultValue="le-petit-du-marche-backend"/>
+
+    <!-- ======================== PRODUCTION: JSON appender ======================== -->
+    <appender name="JSON_STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <includeContext>false</includeContext>
+            <includeMdcKeyName>requestId</includeMdcKeyName>
+            <includeMdcKeyName>clientId</includeMdcKeyName>
+            <includeMdcKeyName>vendorId</includeMdcKeyName>
+            <customFields>{"app":"${appName}"}</customFields>
+        </encoder>
+    </appender>
+
+    <!-- ======================== DEV: Human-readable fallback ======================== -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level [%X{requestId}] %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- ======================== LOG LEVELS ======================== -->
+    <root level="INFO">
+        <appender-ref ref="JSON_STDOUT"/>
+    </root>
+
+    <logger name="com.lepetitdumarche" level="DEBUG" additivity="false">
+        <appender-ref ref="JSON_STDOUT"/>
+    </logger>
+
+    <!-- Liquibase: INFO to confirm migrations applied -->
+    <logger name="liquibase" level="INFO" additivity="false">
+        <appender-ref ref="JSON_STDOUT"/>
+    </logger>
+
+    <!-- HikariCP: INFO to confirm pool started -->
+    <logger name="com.zaxxer.hikari" level="INFO" additivity="false">
+        <appender-ref ref="JSON_STDOUT"/>
+    </logger>
+
+    <!-- Suppress verbose Hibernate SQL (NFR-14: no SQL with price values) -->
+    <logger name="org.hibernate.SQL" level="OFF" additivity="false">
+        <appender-ref ref="JSON_STDOUT"/>
+    </logger>
+    <logger name="org.hibernate.type.descriptor.sql" level="OFF" additivity="false">
+        <appender-ref ref="JSON_STDOUT"/>
+    </logger>
+    <!-- F-12: Hibernate 6.x (Spring Boot 3.x) bind parameters logger — NFR-14 — NEVER log bind values -->
+    <logger name="org.hibernate.orm.jdbc.bind" level="OFF" additivity="false">
+        <appender-ref ref="JSON_STDOUT"/>
+    </logger>
+
+    <!-- Spring Web: reduce noise -->
+    <logger name="org.springframework.web" level="WARN" additivity="false">
+        <appender-ref ref="JSON_STDOUT"/>
+    </logger>
+
+    <!-- Dev profile: human-readable console ONLY — F-4: root override prevents double JSON+Console output -->
+    <springProfile name="dev">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+        <logger name="com.lepetitdumarche" level="DEBUG" additivity="false">
+            <appender-ref ref="CONSOLE"/>
+        </logger>
+        <logger name="org.hibernate.SQL" level="OFF" additivity="false">
+            <appender-ref ref="CONSOLE"/>
+        </logger>
+        <logger name="org.hibernate.orm.jdbc.bind" level="OFF" additivity="false">
+            <appender-ref ref="CONSOLE"/>
+        </logger>
+    </springProfile>
+
+</configuration>

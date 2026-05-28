@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Story 1.1: Complete schema for Le Petit du Marché -->
+    <!-- Expand-Contract pattern: NEVER drop or modify — only add (H10) -->
+
+    <include file="db/changelog/001-vendors.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/002-client-profiles.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/003-vendor-catalogue.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/004-vendor-personas.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/005-conversations-negotiations.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/006-orders.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/007-audit-log.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/008-epic3-foundations.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/009-indexes.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/010-pgcrypto-encryption.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/011-epic3-schema-evolution.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/012-bot-mute-state.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/013-vendor-messages.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/014-vendor-notification-settings.xml" relativeToChangelogFile="false"/>
+
+</databaseChangeLog>

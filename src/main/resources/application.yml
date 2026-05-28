@@ -1,0 +1,107 @@
+spring:
+  application:
+    name: le-petit-du-marche-backend
+
+  # ======================== DATABASE ========================
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:lepetit}
+    username: ${DB_USER:lepetit}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: LePetitHikariPool
+      maximum-pool-size: 20        # MVP: 50 users concurrent (Phase 2: PgBouncer + 100-150)
+      minimum-idle: 5
+      connection-timeout: 30000   # 30s — fail fast if DB unreachable
+      idle-timeout: 600000        # 10min — release idle connections
+      max-lifetime: 1800000       # 30min — prevent stale connections
+      keepalive-time: 300000      # 5min — prevent firewall timeout
+
+  # ======================== JPA ========================
+  jpa:
+    hibernate:
+      ddl-auto: validate          # NEVER use create/create-drop — Liquibase owns the schema
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: false
+    show-sql: false               # NEVER true in prod — too verbose
+    open-in-view: false           # Disable anti-pattern
+
+  # ======================== LIQUIBASE ========================
+  liquibase:
+    change-log: classpath:db/changelog/db-changelog-master.xml
+    enabled: true
+
+  # ======================== CACHE / REDIS ========================
+  # Story 1.2: Redis activé (Story 1.1 avait cache.type: none)
+  # ARCH-10: Redis TTL caching — fallback PostgreSQL si Redis KO (Chaos H1)
+  cache:
+    type: redis
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms           # 2s timeout — détection rapide Redis KO pour fallback
+      connect-timeout: 1000ms   # 1s connection timeout
+
+# ======================== SERVER ========================
+server:
+  port: 8080
+
+# ======================== ACTUATOR ========================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+# ======================== LOGGING ========================
+logging:
+  level:
+    root: INFO
+    com.lepetitdumarche: DEBUG
+    org.springframework.web: INFO
+    # NEVER enable SQL logging in prod — use structured audit_log table instead
+    org.hibernate.SQL: OFF
+
+# ======================== SECURITY / STORY 1.4 ========================
+# OTP_JWT_SECRET: Clé secrète HMAC-SHA256 pour la signature JWT (minimum 32 caractères)
+# WHATSAPP_WEBHOOK_SECRET: Clé secrète partagée pour validation webhook WhatsApp
+otp:
+  jwt:
+    secret: ${OTP_JWT_SECRET:}
+webhook:
+  whatsapp:
+    secret: ${WHATSAPP_WEBHOOK_SECRET:}
+
+# ======================== GEMINI NLP (Story 2.3) ========================
+gemini:
+  api:
+    key: ${GEMINI_API_KEY:}
+    url: https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent
+    timeout: 2000
+
+# ======================== LLM ORCHESTRATION (Story 2.5) ========================
+llm:
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    model: gemini-2.5-flash
+    timeout-ms: 2500
+  groq:
+    api-key: ${GROQ_API_KEY:}
+    model: llama-3.3-70b-versatile
+    timeout-ms: 2000
+    base-url: https://api.groq.com/openai/v1
+
+# ======================== DATA RETENTION POLICY (H13) ========================
+# DISK MONITORING: Configure at infrastructure level (CloudWatch/Prometheus)
+# Alert threshold: 80% disk capacity (NFR-10)
+# Retention policies (implement via pg_cron or scheduled job — see Story 5.x):
+#   - audit_log:    DELETE WHERE created_at < NOW() - INTERVAL '90 days'
+#   - conversations: DELETE WHERE created_at < NOW() - INTERVAL '180 days'
+# POSTGRES_MAX_WAL_SIZE: Configured in docker-compose.yml (1GB default)

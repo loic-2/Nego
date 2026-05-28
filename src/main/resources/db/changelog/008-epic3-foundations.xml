@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 008: Epic 3 Foundation Tables
+         Created in Epic 1 as architectural foundations (ARCH-14)
+         These tables are USED in Epic 3 but defined here to avoid
+         a breaking forward migration. Decision documented in
+         implementation-readiness-report-2026-05-11.md#M2
+         ================================================================ -->
+
+    <!-- oversell_config: tracks committed oversell qty per article (FR-19)
+         Note: allow_oversell + max_oversell_qty live on vendor_catalogue -->
+    <changeSet id="008-oversell-config" author="lepetit-story-1.1">
+        <createTable tableName="oversell_config">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_oc_vendor"
+                             references="vendors(id)"/>
+            </column>
+            <column name="article_id" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Current committed oversell quantity — incremented on order, reset on restock -->
+            <column name="oversell_committed_qty" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint tableName="oversell_config"
+                             columnNames="vendor_id, article_id"
+                             constraintName="uq_oc_vendor_article"/>
+    </changeSet>
+
+    <!-- no_respond_list: vendor-managed blacklist (FR-21)
+         Bot silently ignores messages from listed numbers -->
+    <changeSet id="008-no-respond-list" author="lepetit-story-1.1">
+        <createTable tableName="no_respond_list">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_nrl_vendor"
+                             references="vendors(id)"/>
+            </column>
+            <column name="phone_number" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="added_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <!-- who added: admin | system -->
+            <column name="added_by" type="VARCHAR(50)"/>
+        </createTable>
+
+        <addUniqueConstraint tableName="no_respond_list"
+                             columnNames="vendor_id, phone_number"
+                             constraintName="uq_nrl_vendor_phone"/>
+    </changeSet>
+
+    <!-- vendor_admin_sessions: WhatsApp conversational admin state machine (ARCH-14, FR-20)
+         Session timeout: 10 minutes. States managed in Epic 3. -->
+    <changeSet id="008-vendor-admin-sessions" author="lepetit-story-1.1">
+        <createTable tableName="vendor_admin_sessions">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="session_id" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true"
+                             uniqueConstraintName="uq_vas_session_id"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_vas_vendor"
+                             references="vendors(id)"/>
+            </column>
+            <!-- State machine: MAIN_MENU | ADD_ARTICLE_STEP_1 | etc. (Epic 3 defines states) -->
+            <column name="current_state" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Serialized conversational context (JSON) -->
+            <column name="context_data" type="JSONB"/>
+            <!-- Session expires after 10min of inactivity (Epic 3 enforces logic) -->
+            <column name="expires_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="vendor_admin_sessions" indexName="idx_vas_vendor_id">
+            <column name="vendor_id"/>
+        </createIndex>
+        <createIndex tableName="vendor_admin_sessions" indexName="idx_vas_expires_at">
+            <column name="expires_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

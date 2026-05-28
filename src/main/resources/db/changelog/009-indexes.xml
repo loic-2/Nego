@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 009: Performance indexes (AC-6)
+         Created separately to keep schema changesets clean
+         ================================================================ -->
+
+    <!-- conversations: lookup by client+vendor (most frequent query) -->
+    <changeSet id="009-idx-conversations" author="lepetit-story-1.1">
+        <createIndex tableName="conversations" indexName="idx_client_vendor">
+            <column name="client_id"/>
+            <column name="vendor_id"/>
+        </createIndex>
+        <createIndex tableName="conversations" indexName="idx_conv_created_at">
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- negotiations: vendor dashboard queries ordered by date -->
+    <changeSet id="009-idx-negotiations" author="lepetit-story-1.1">
+        <createIndex tableName="negotiations" indexName="idx_vendor_created">
+            <column name="vendor_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- orders: status filtering by client or vendor -->
+    <changeSet id="009-idx-orders" author="lepetit-story-1.1">
+        <createIndex tableName="orders" indexName="idx_client_status">
+            <column name="client_id"/>
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="orders" indexName="idx_vendor_status">
+            <column name="vendor_id"/>
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="orders" indexName="idx_ord_placed_at">
+            <column name="order_placed_at"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- audit_log: compliance queries by vendor+client -->
+    <changeSet id="009-idx-audit-log" author="lepetit-story-1.1">
+        <createIndex tableName="audit_log" indexName="idx_vendor_audit">
+            <column name="vendor_id"/>
+            <column name="client_id"/>
+        </createIndex>
+        <createIndex tableName="audit_log" indexName="idx_audit_created_at">
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- F-11: audit_log.request_id — corrélation cross-service (MDC requestId lookup en O(log n)) -->
+    <changeSet id="009-idx-audit-request-id" author="lepetit-code-review">
+        <createIndex tableName="audit_log" indexName="idx_audit_request_id">
+            <column name="request_id"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- no_respond_list: silence check on every inbound message (H17: <60s invalidation) -->
+    <changeSet id="009-idx-no-respond" author="lepetit-story-1.1">
+        <createIndex tableName="no_respond_list" indexName="idx_no_respond">
+            <column name="vendor_id"/>
+            <column name="phone_number"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 005a: conversations
+         FR-9: Universal Interaction History — ALL interactions logged
+         ================================================================ -->
+    <changeSet id="005-conversations" author="lepetit-story-1.1">
+        <createTable tableName="conversations">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="client_id" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_conv_vendor"
+                             references="vendors(id)"/>
+            </column>
+            <column name="phone_number" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="message_text" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- text | voice -->
+            <column name="message_type" type="VARCHAR(10)"/>
+            <!-- Camfranglais | Pidgin | Français -->
+            <column name="language_detected" type="VARCHAR(20)"/>
+            <!-- inquiry | negotiation | confirmation | confusion | cancellation -->
+            <column name="intent_detected" type="VARCHAR(20)"/>
+            <!-- street_market | b2b | youth -->
+            <column name="client_segment" type="VARCHAR(20)"/>
+            <column name="article_mentioned" type="VARCHAR(100)"/>
+            <column name="quantity_requested" type="INT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- ================================================================
+         CHANGESET 005b: negotiations
+         FR-4: Pricing decisions — prices stored but NEVER logged in plaintext
+         NFR-14: No price values in plaintext logs
+         ================================================================ -->
+    <changeSet id="005-negotiations" author="lepetit-story-1.1">
+        <createTable tableName="negotiations">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="conversation_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_neg_conversation"
+                             references="conversations(id)"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_neg_vendor"
+                             references="vendors(id)"/>
+            </column>
+            <column name="client_id" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="article_id" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity_requested" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Prices in INT (FCFA) — NFR-14: NEVER in plaintext logs -->
+            <column name="base_price" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="suggested_price" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="min_allowed_price" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="max_discount" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- APPROVED | REJECTED -->
+            <column name="pricing_decision" type="VARCHAR(20)"/>
+            <!-- WITHIN_RANGE | BELOW_MIN -->
+            <column name="margin_status" type="VARCHAR(20)"/>
+            <!-- GEMINI | GROQ -->
+            <column name="llm_used" type="VARCHAR(20)"/>
+            <column name="llm_response" type="TEXT"/>
+            <!-- warmth: 1=cold, 5=very warm -->
+            <column name="warmth_level" type="INT"/>
+            <column name="confidence_score" type="DECIMAL(3,2)"/>
+            <column name="variable_delay_seconds" type="INT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 001: vendors + vendor_phone_numbers
+         Foundation tables — all other tables depend on vendors
+         ================================================================ -->
+    <changeSet id="001-vendors" author="lepetit-story-1.1">
+        <createTable tableName="vendors">
+            <column name="id" type="VARCHAR(50)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="primary_city" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="service_cities" type="JSON"/>
+            <column name="status" type="VARCHAR(20)" defaultValue="ACTIVE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="vendors" indexName="idx_vendor_primary_city">
+            <column name="primary_city"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- vendor_phone_numbers: future-proof one-to-many (ARCH: phone lookup for n8n routing) -->
+    <changeSet id="001-vendor-phone-numbers" author="lepetit-story-1.1">
+        <createTable tableName="vendor_phone_numbers">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="vendor_id" type="VARCHAR(50)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_vpn_vendor"
+                             references="vendors(id)"/>
+            </column>
+            <column name="phone_number" type="VARCHAR(20)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_vpn_phone"/>
+            </column>
+            <column name="label" type="VARCHAR(50)"/>
+            <column name="is_primary" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)" defaultValue="ACTIVE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- Critical index: n8n looks up vendor_id by phone_number on every inbound message -->
+        <createIndex tableName="vendor_phone_numbers" indexName="idx_vpn_phone_number">
+            <column name="phone_number"/>
+        </createIndex>
+        <createIndex tableName="vendor_phone_numbers" indexName="idx_vpn_vendor_id">
+            <column name="vendor_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

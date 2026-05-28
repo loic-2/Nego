@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 002: client_profiles
+         Tracks buyers: phone, segment, trust score, order history
+         ================================================================ -->
+    <changeSet id="002-client-profiles" author="lepetit-story-1.1">
+        <createTable tableName="client_profiles">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="phone_number" type="VARCHAR(20)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_cp_phone"/>
+            </column>
+            <column name="client_id" type="VARCHAR(50)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_cp_client_id"/>
+            </column>
+            <column name="segment" type="VARCHAR(20)"/>
+            <!-- trust_score: 0.0 to 10.0 -->
+            <column name="trust_score" type="DECIMAL(3,1)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_orders" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="successful_orders" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_interaction" type="TIMESTAMP"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="client_profiles" indexName="idx_cp_phone">
+            <column name="phone_number"/>
+        </createIndex>
+        <createIndex tableName="client_profiles" indexName="idx_cp_client_id">
+            <column name="client_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

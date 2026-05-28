@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- ================================================================
+         CHANGESET 007: audit_log
+         NFR-14: Prices NEVER stored in plaintext — only decision metadata
+         Every pricing decision + order + error must be auditable
+         ================================================================ -->
+    <changeSet id="007-audit-log" author="lepetit-story-1.1">
+        <createTable tableName="audit_log">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <!-- price_decision | order_created | order_updated | error | llm_fallback -->
+            <column name="action_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- negotiation | order | client | vendor -->
+            <column name="entity_type" type="VARCHAR(50)"/>
+            <column name="entity_id" type="BIGINT"/>
+            <column name="vendor_id" type="VARCHAR(50)"/>
+            <column name="client_id" type="VARCHAR(50)"/>
+            <!-- APPROVED | REJECTED — NOT the actual price (NFR-14) -->
+            <column name="decision" type="VARCHAR(20)"/>
+            <!-- WITHIN_RANGE | BELOW_MIN -->
+            <column name="margin_status" type="VARCHAR(20)"/>
+            <!-- GEMINI | GROQ -->
+            <column name="llm_used" type="VARCHAR(20)"/>
+            <column name="error_code" type="VARCHAR(50)"/>
+            <!-- For request correlation across services -->
+            <column name="request_id" type="VARCHAR(50)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>
