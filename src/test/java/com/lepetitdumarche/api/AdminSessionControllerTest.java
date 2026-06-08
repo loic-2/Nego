@@ -355,4 +355,129 @@ class AdminSessionControllerTest {
                     .andExpect(jsonPath("$.hasActiveSession").value(true));
         }
     }
+
+    @Nested
+    @DisplayName("AC-13: Flow 4 — Configurer rapports (Story 3.6)")
+    class ConfigReportsFlowIntegrationTests {
+
+        @Test
+        @DisplayName("AC-13a : POST /process → navigation vers CONFIG_REPORTS_MENU")
+        void navigateToConfigReportsMenu() throws Exception {
+            AdminCommandResult result = new AdminCommandResult(
+                    "sid", "CONFIG_REPORTS_MENU",
+                    "📊 *Configuration des rapports*", false);
+            when(adminSessionService.processCommand(eq(VENDOR_ID), eq(ADMIN_PHONE), eq("4")))
+                    .thenReturn(result);
+
+            mockMvc.perform(post("/api/v1/admin/session/process")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(
+                                    AdminSessionRequest.builder().vendorId(VENDOR_ID)
+                                            .vendorPhone(ADMIN_PHONE).messageText("4").build())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.currentState").value("CONFIG_REPORTS_MENU"))
+                    .andExpect(jsonPath("$.responseMessage").value(
+                            org.hamcrest.Matchers.containsString("Configuration")));
+        }
+
+        @Test
+        @DisplayName("AC-13b : POST /process → config heure rapport journalier")
+        void configDailyReportTime() throws Exception {
+            AdminCommandResult result = new AdminCommandResult(
+                    "sid", "CONFIG_REPORTS_MENU",
+                    "✅ Rapport journalier programmé à 07:30", false);
+            when(adminSessionService.processCommand(eq(VENDOR_ID), eq(ADMIN_PHONE), eq("07:30")))
+                    .thenReturn(result);
+
+            mockMvc.perform(post("/api/v1/admin/session/process")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(
+                                    AdminSessionRequest.builder().vendorId(VENDOR_ID)
+                                            .vendorPhone(ADMIN_PHONE).messageText("07:30").build())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.currentState").value("CONFIG_REPORTS_MENU"))
+                    .andExpect(jsonPath("$.responseMessage").value(
+                            org.hamcrest.Matchers.containsString("07:30")));
+        }
+
+        @Test
+        @DisplayName("AC-13c : POST /process — config destinataire rapport")
+        void configReportRecipient() throws Exception {
+            AdminCommandResult result = new AdminCommandResult(
+                    "sid", "CONFIG_REPORTS_MENU",
+                    "✅ Rapports envoyés à ***5678", false);
+            when(adminSessionService.processCommand(eq(VENDOR_ID), eq(ADMIN_PHONE), eq("+237698765432")))
+                    .thenReturn(result);
+
+            mockMvc.perform(post("/api/v1/admin/session/process")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(
+                                    AdminSessionRequest.builder().vendorId(VENDOR_ID)
+                                            .vendorPhone(ADMIN_PHONE).messageText("+237698765432").build())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.currentState").value("CONFIG_REPORTS_MENU"))
+                    .andExpect(jsonPath("$.responseMessage").value(
+                            org.hamcrest.Matchers.containsString("envoyés")));
+        }
+
+        @Test
+        @DisplayName("AC-13d : GET /{vendorId} — Session active en CONFIG_REPORTS_MENU")
+        void getSessionStatusConfigReportsMenu() throws Exception {
+            LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(8);
+            SessionStatusResult result = new SessionStatusResult(
+                    "test-sid", "CONFIG_REPORTS_MENU", expiresAt, true
+            );
+            when(adminSessionService.getCurrentSession(VENDOR_ID)).thenReturn(result);
+
+            mockMvc.perform(get("/api/v1/admin/session/" + VENDOR_ID))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.currentState").value("CONFIG_REPORTS_MENU"))
+                    .andExpect(jsonPath("$.hasActiveSession").value(true));
+        }
+    }
+
+    @Nested
+    @DisplayName("AC-14: Flow 5 — Paramètres bot (Story 3.6)")
+    class BotSettingsFlowIntegrationTests {
+
+        @Test
+        @DisplayName("AC-14a : POST /process — navigation BOT_SETTINGS_MENU → WARMTH_STREET")
+        void navigateToWarmthStreet() throws Exception {
+            AdminCommandResult result = new AdminCommandResult(
+                    "sid", "PERSONA_CONFIG_WARMTH_STREET",
+                    "🌶️ Niveau chaleur Marché (1=froid, 5=très chaleureux)", false);
+            when(adminSessionService.processCommand(eq(VENDOR_ID), eq(ADMIN_PHONE), eq("warmth_street")))
+                    .thenReturn(result);
+
+            mockMvc.perform(post("/api/v1/admin/session/process")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(
+                                    AdminSessionRequest.builder().vendorId(VENDOR_ID)
+                                            .vendorPhone(ADMIN_PHONE).messageText("warmth_street").build())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.currentState").value("PERSONA_CONFIG_WARMTH_STREET"))
+                    .andExpect(jsonPath("$.responseMessage").value(
+                            org.hamcrest.Matchers.containsString("Niveau chaleur")));
+        }
+
+        @Test
+        @DisplayName("AC-14b : POST /process — oversell toggle hub informatif")
+        void oversellToggleFlow() throws Exception {
+            AdminCommandResult result = new AdminCommandResult(
+                    "sid", "OVERSELL_GLOBAL_TOGGLE",
+                    "ℹ️ La configuration oversell se fait article par article", false);
+            when(adminSessionService.processCommand(eq(VENDOR_ID), eq(ADMIN_PHONE), eq("oversell_toggle")))
+                    .thenReturn(result);
+
+            mockMvc.perform(post("/api/v1/admin/session/process")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(
+                                    AdminSessionRequest.builder().vendorId(VENDOR_ID)
+                                            .vendorPhone(ADMIN_PHONE).messageText("oversell_toggle").build())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.currentState").value("OVERSELL_GLOBAL_TOGGLE"))
+                    .andExpect(jsonPath("$.responseMessage").value(
+                            org.hamcrest.Matchers.containsString("article par article")));
+        }
+    }
 }

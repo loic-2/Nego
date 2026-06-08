@@ -14,4 +14,10 @@ public interface VendorAdminSessionRepository extends JpaRepository<VendorAdminS
     Optional<VendorAdminSession> findByVendorIdAndExpiresAtAfter(String vendorId, LocalDateTime now);
     // Cleanup of expired sessions (Epic 3 scheduled task)
     List<VendorAdminSession> findByExpiresAtBefore(LocalDateTime now);
+
+    /**
+     * Story 3.8: Count sessions not yet expired (for custom.admin.sessions.active gauge).
+     * A session is "active" when expiresAt is in the future.
+     */
+    long countByExpiresAtAfter(LocalDateTime now);
 }

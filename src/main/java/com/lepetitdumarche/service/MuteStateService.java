@@ -244,6 +244,46 @@ public class MuteStateService {
     }
 
     // ──────────────────────────────────────────────
+    // clearMute (vendor-level) — FR-10 commande secrète
+    // ──────────────────────────────────────────────
+
+    /**
+     * Démute explicitement le vendeur — supprime TOUS les états de mute actifs
+     * pour ce vendeur (FR-10 : commande secrète "continue").
+     *
+     * Idempotent : si aucun mute actif, ne fait rien (pas d'erreur).
+     *
+     * @param vendorId identifiant du vendeur
+     */
+    @Transactional
+    public void clearMute(String vendorId) {
+        List<BotMuteState> activeMutes = botMuteStateRepository.findActiveMutesByVendorId(vendorId);
+
+        if (activeMutes.isEmpty()) {
+            log.info("MUTE_CLEAR_ALL: vendorId={}, no active mutes found (idempotent)", vendorId);
+            return;
+        }
+
+        // Supprimer atomiquement tous les mutes via deleteAll (évite race condition
+        // de la boucle save() individuelle — P3, E1)
+        botMuteStateRepository.deleteAll(activeMutes);
+
+        // Supprimer les clés Redis pour chaque client
+        for (BotMuteState mute : activeMutes) {
+            try {
+                String redisKey = buildRedisKey(vendorId, mute.getClientId());
+                redisTemplate.delete(redisKey);
+            } catch (RedisConnectionFailureException e) {
+                log.warn("MUTE_CLEAR_ALL: Redis indisponible pour clé {} (TTL naturel le fera)",
+                        buildRedisKey(vendorId, mute.getClientId()));
+            }
+            auditMuteEvent("MUTE_CLEAR", vendorId, mute.getClientId(), null, "SECRET_COMMAND");
+        }
+
+        log.info("MUTE_CLEARED_BY_SECRET_COMMAND: vendorId={}, count={}", vendorId, activeMutes.size());
+    }
+
+    // ──────────────────────────────────────────────
     // Helpers
     // ──────────────────────────────────────────────
 

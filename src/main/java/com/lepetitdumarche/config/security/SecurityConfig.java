@@ -37,7 +37,10 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/actuator/health",
+                    "/actuator/health/**",
                     "/actuator/info",
+                    "/actuator/prometheus",
+                    "/actuator/metrics",
                     "/api/v1/auth/request-otp",
                     "/api/v1/auth/verify-otp"
                 ).permitAll()

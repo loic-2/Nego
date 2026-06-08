@@ -1620,7 +1620,7 @@ class AdminSessionServiceTest {
         }
 
         @Test
-        @DisplayName("12.8: BOT_SETTINGS_MENU + '2' → OVERSELL_GLOBAL_TOGGLE")
+        @DisplayName("12.8: BOT_SETTINGS_MENU + '2' → OVERSELL_GLOBAL_TOGGLE (hub informatif)")
         void botSettingsToOversell() {
             VendorAdminSession session = createSession(AdminState.BOT_SETTINGS_MENU);
             when(sessionRepository.findByVendorIdAndExpiresAtAfter(eq(VENDOR_ID), any()))
@@ -1628,7 +1628,8 @@ class AdminSessionServiceTest {
 
             AdminCommandResult result = service.processCommand(VENDOR_ID, ADMIN_PHONE, "2");
 
-            assertThat(result.currentState()).isEqualTo(AdminState.BOT_SETTINGS_MENU.name());
+            // Transitionne vers OVERSELL_GLOBAL_TOGGLE, puis le handler redirige vers BOT_SETTINGS_MENU
+            assertThat(result.currentState()).isEqualTo(AdminState.OVERSELL_GLOBAL_TOGGLE.name());
             assertThat(result.responseMessage()).contains("article par article");
         }
 

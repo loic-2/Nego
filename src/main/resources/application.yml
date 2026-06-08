@@ -51,14 +51,27 @@ server:
   port: 8080
 
 # ======================== ACTUATOR ========================
+# Story 3.8: Prometheus + health probes pour gate NFR-7/NFR-8
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
-      show-details: always
+      show-details: when-authorized
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,redis
+        liveness:
+          include: livenessState
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    # Tags définis dans MetricsConfig.java (MeterRegistryCustomizer) — pas de duplication
 
 # ======================== LOGGING ========================
 logging:

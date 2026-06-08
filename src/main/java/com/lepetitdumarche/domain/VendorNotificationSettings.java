@@ -64,30 +64,6 @@ public class VendorNotificationSettings {
         this.updatedAt = LocalDateTime.now();
     }
 
-    /**
-     * Retourne le numéro destinataire effectif :
-     * - Si reportRecipientNumber est défini → ce numéro
-     * - Sinon → null (le service appelant utilisera le numéro principal du shop)
-     */
-    public String getEffectiveRecipientNumber() {
-        return (reportRecipientNumber != null && !reportRecipientNumber.isBlank())
-                ? reportRecipientNumber
-                : null;
-    }
-
-    /**
-     * Affiche le numéro destinataire de façon masquée (4 derniers chiffres visibles).
-     */
-    public String getMaskedRecipientNumber() {
-        if (reportRecipientNumber == null || reportRecipientNumber.isBlank()) {
-            return null;
-        }
-        if (reportRecipientNumber.length() <= 4) {
-            return "****";
-        }
-        return "***" + reportRecipientNumber.substring(reportRecipientNumber.length() - 4);
-    }
-
     @Override
     public String toString() {
         return "VendorNotificationSettings{id=" + id

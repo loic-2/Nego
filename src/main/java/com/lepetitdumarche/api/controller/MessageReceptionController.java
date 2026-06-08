@@ -4,10 +4,13 @@ import com.lepetitdumarche.api.dto.ApiError;
 import com.lepetitdumarche.api.dto.ApiResponse;
 import com.lepetitdumarche.api.dto.MessageReceptionRequest;
 import com.lepetitdumarche.api.dto.MessageReceptionResponse;
+import com.lepetitdumarche.api.dto.SecretCommandRequest;
+import com.lepetitdumarche.api.dto.SecretCommandResponse;
 import com.lepetitdumarche.exception.VendorNotFoundException;
 import com.lepetitdumarche.exception.WebhookProcessingException;
 import com.lepetitdumarche.service.MessageReceptionService;
 import com.lepetitdumarche.service.MessageReceptionService.MessageReceptionResult;
+import com.lepetitdumarche.service.MessageReceptionService.SecretCommandResult;
 import com.lepetitdumarche.util.MaskingUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -86,5 +89,43 @@ public class MessageReceptionController {
             );
             return ResponseEntity.status(503).body(ApiResponse.error(apiError, requestId));
         }
+    }
+
+    /**
+     * POST /api/v1/messages/secret-detect
+     *
+     * Détecte et traite les commandes secrètes FR-10 (Conversational Ops).
+     * Appelé par n8n AVANT le routage de négociation normal.
+     *
+     * Commandes supportées :
+     * - "continue +237XXXXXXXXX" → démutage secret
+     * - "admin" / "menu" → forcer le menu admin
+     *
+     * Request: { vendorId, phoneNumber, messageText }
+     * Response: { handled, commandType, responseMessage }
+     */
+    @PostMapping("/secret-detect")
+    public ResponseEntity<SecretCommandResponse> detectSecretCommand(
+            @Valid @RequestBody SecretCommandRequest request) {
+
+        String requestId = MDC.get("requestId");
+        log.debug("SECRET_DETECT: vendorId={}, phone={}, requestId={}",
+                request.getVendorId(),
+                MaskingUtil.maskClientId(request.getPhoneNumber()),
+                requestId);
+
+        SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                request.getMessageText(),
+                request.getVendorId(),
+                request.getPhoneNumber()
+        );
+
+        SecretCommandResponse response = SecretCommandResponse.builder()
+                .handled(result.handled())
+                .commandType(result.commandType())
+                .responseMessage(result.responseMessage())
+                .build();
+
+        return ResponseEntity.ok(response);
     }
 }

@@ -8,10 +8,13 @@ import com.lepetitdumarche.exception.VendorNotFoundException;
 import com.lepetitdumarche.exception.WebhookProcessingException;
 import com.lepetitdumarche.repository.ConversationRepository;
 import com.lepetitdumarche.repository.NoRespondListRepository;
+import com.lepetitdumarche.repository.VendorPhoneNumberRepository;
 import com.lepetitdumarche.repository.VendorRepository;
 import com.lepetitdumarche.service.MessageReceptionService.MessageReceptionResult;
+import com.lepetitdumarche.service.MessageReceptionService.SecretCommandResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessException;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +47,12 @@ class MessageReceptionServiceTest {
 
     @Mock
     private NoRespondListRepository noRespondListRepository;
+
+    @Mock
+    private VendorPhoneNumberRepository vendorPhoneNumberRepository;
+
+    @Mock
+    private MuteStateService muteStateService;
 
     @InjectMocks
     private MessageReceptionService messageReceptionService;
@@ -205,5 +215,161 @@ class MessageReceptionServiceTest {
         assertThat(response.isReceived()).isTrue();
         assertThat(response.isBlocked()).isTrue();
         assertThat(response.getMessage()).contains("bloqué");
+    }
+
+    // ─── Story 3.7: Secret Command Detection (FR-10) ───
+
+    @Nested
+    @DisplayName("SecretCommandDetection — Commandes secrètes FR-10")
+    class SecretCommandDetection {
+
+        @Test
+        @DisplayName("\"continue +237670000002\" depuis phone vendor → handled CONTINUE")
+        void continueFromVendorPhone() {
+            when(vendorPhoneNumberRepository.findByVendorId(VENDOR_ID))
+                    .thenReturn(List.of(createVendorPhone("+237670000001")));
+
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "continue +237670000002", VENDOR_ID, "+237670000001");
+
+            assertThat(result.handled()).isTrue();
+            assertThat(result.commandType()).isEqualTo("CONTINUE");
+            verify(muteStateService).clearMute(VENDOR_ID, "+237670000002", "SECRET_COMMAND");
+        }
+
+        @Test
+        @DisplayName("\"continue +237670000002\" depuis phone NON vendor → NOT handled")
+        void continueFromNonVendorPhone() {
+            when(vendorPhoneNumberRepository.findByVendorId(VENDOR_ID))
+                    .thenReturn(List.of(createVendorPhone("+237670000001")));
+
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "continue +237670000002", VENDOR_ID, "+237999999999");
+
+            assertThat(result.handled()).isFalse();
+            verify(muteStateService, never()).clearMute(any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("\"continue\" sans numéro → NOT handled")
+        void continueWithoutNumber() {
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "continue", VENDOR_ID, "+237670000001");
+
+            assertThat(result.handled()).isFalse();
+        }
+
+        @Test
+        @DisplayName("\"CONTINUE +237670000002\" (majuscules) → handled")
+        void continueUppercase() {
+            when(vendorPhoneNumberRepository.findByVendorId(VENDOR_ID))
+                    .thenReturn(List.of(createVendorPhone("+237670000001")));
+
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "CONTINUE +237670000002", VENDOR_ID, "+237670000001");
+
+            assertThat(result.handled()).isTrue();
+            assertThat(result.commandType()).isEqualTo("CONTINUE");
+        }
+
+        @Test
+        @DisplayName("\"admin\" depuis numéro vendor → handled ADMIN_MENU")
+        void adminFromVendorPhone() {
+            when(vendorPhoneNumberRepository.findByVendorId(VENDOR_ID))
+                    .thenReturn(List.of(createVendorPhone("+237670000001")));
+
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "admin", VENDOR_ID, "+237670000001");
+
+            assertThat(result.handled()).isTrue();
+            assertThat(result.commandType()).isEqualTo("ADMIN_MENU");
+        }
+
+        @Test
+        @DisplayName("\"admin\" depuis numéro client → NOT handled")
+        void adminFromClientPhone() {
+            when(vendorPhoneNumberRepository.findByVendorId(VENDOR_ID))
+                    .thenReturn(List.of(createVendorPhone("+237670000001")));
+
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "admin", VENDOR_ID, "+237999999999");
+
+            assertThat(result.handled()).isFalse();
+        }
+
+        @Test
+        @DisplayName("\"menu\" depuis numéro vendor → handled ADMIN_MENU")
+        void menuFromVendorPhone() {
+            when(vendorPhoneNumberRepository.findByVendorId(VENDOR_ID))
+                    .thenReturn(List.of(createVendorPhone("+237670000001")));
+
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "menu", VENDOR_ID, "+237670000001");
+
+            assertThat(result.handled()).isTrue();
+            assertThat(result.commandType()).isEqualTo("ADMIN_MENU");
+        }
+
+        @Test
+        @DisplayName("Message normal \"Bonjour, prix du riz?\" → NOT handled")
+        void normalMessage() {
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "Bonjour, prix du riz?", VENDOR_ID, "+237670000001");
+
+            assertThat(result.handled()).isFalse();
+        }
+
+        @Test
+        @DisplayName("\"continue\" sur vendeur non muté — idempotent")
+        void continueOnUnmutedVendor() {
+            when(vendorPhoneNumberRepository.findByVendorId(VENDOR_ID))
+                    .thenReturn(List.of(createVendorPhone("+237670000001")));
+
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "continue +237670000002", VENDOR_ID, "+237670000001");
+
+            assertThat(result.handled()).isTrue();
+            verify(muteStateService).clearMute(VENDOR_ID, "+237670000002", "SECRET_COMMAND");
+        }
+
+        @Test
+        @DisplayName("Numéro avec espaces autour → handled")
+        void numberWithSpaces() {
+            when(vendorPhoneNumberRepository.findByVendorId(VENDOR_ID))
+                    .thenReturn(List.of(createVendorPhone("+237670000001")));
+
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "continue   +237670000002", VENDOR_ID, "+237670000001");
+
+            assertThat(result.handled()).isTrue();
+        }
+
+        @Test
+        @DisplayName("\"continue +237\" suivi de 8 chiffres (format invalide) → NOT handled")
+        void continueInvalidFormat() {
+            SecretCommandResult result = messageReceptionService.detectAndHandleSecretCommand(
+                    "continue +23712345678", VENDOR_ID, "+237670000001");
+
+            assertThat(result.handled()).isFalse();
+        }
+
+        @Test
+        @DisplayName("clearMute() appelé exactement 1 fois sur commande valide")
+        void clearMuteCalledOnce() {
+            when(vendorPhoneNumberRepository.findByVendorId(VENDOR_ID))
+                    .thenReturn(List.of(createVendorPhone("+237670000001")));
+
+            messageReceptionService.detectAndHandleSecretCommand(
+                    "continue +237670000002", VENDOR_ID, "+237670000001");
+
+            verify(muteStateService, times(1)).clearMute(VENDOR_ID, "+237670000002", "SECRET_COMMAND");
+        }
+
+        private com.lepetitdumarche.domain.VendorPhoneNumber createVendorPhone(String phone) {
+            com.lepetitdumarche.domain.VendorPhoneNumber vpn =
+                    new com.lepetitdumarche.domain.VendorPhoneNumber();
+            vpn.setPhoneNumber(phone);
+            return vpn;
+        }
     }
 }

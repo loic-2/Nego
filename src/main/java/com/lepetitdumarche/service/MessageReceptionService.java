@@ -9,6 +9,7 @@ import com.lepetitdumarche.exception.VendorNotFoundException;
 import com.lepetitdumarche.exception.WebhookProcessingException;
 import com.lepetitdumarche.repository.ConversationRepository;
 import com.lepetitdumarche.repository.NoRespondListRepository;
+import com.lepetitdumarche.repository.VendorPhoneNumberRepository;
 import com.lepetitdumarche.repository.VendorRepository;
 import com.lepetitdumarche.util.MaskingUtil;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +51,7 @@ public class MessageReceptionService {
     private final VendorRepository vendorRepository;
     private final NoRespondListRepository noRespondListRepository;
     private final MuteStateService muteStateService;
+    private final VendorPhoneNumberRepository vendorPhoneNumberRepository;
 
     // Pattern FR-10 : "continue +237XXXXXXXXX" — commande secrète de démutage
     private static final Pattern SECRET_CONTINUE_PATTERN =
@@ -197,6 +199,121 @@ public class MessageReceptionService {
             throw new WebhookProcessingException("PostgreSQL",
                     "Échec de persistance du message — erreur permanente", e);
         }
+    }
+
+    // ──────────────────────────────────────────────
+    // FR-10: Commandes secrètes (Conversational Ops)
+    // ──────────────────────────────────────────────
+
+    /**
+     * Détecte et traite les commandes secrètes FR-10.
+     * Appelé par n8n AVANT le routage normal de négociation.
+     *
+     * Commandes supportées :
+     * - "continue +237XXXXXXXXX" → démutage secret du bot
+     * - "admin" / "menu" → forcer le menu admin
+     *
+     * @param messageText texte du message entrant
+     * @param vendorId    identifiant du vendeur
+     * @param phoneNumber numéro WhatsApp de l'expéditeur
+     * @return SecretCommandResult indiquant si la commande a été interceptée
+     */
+    public SecretCommandResult detectAndHandleSecretCommand(
+            String messageText, String vendorId, String phoneNumber) {
+
+        if (messageText == null || messageText.isBlank()) {
+            return SecretCommandResult.notHandled();
+        }
+
+        String trimmed = messageText.trim();
+
+        // Commande "continue +237XXXXXXXXX" — démutage secret ciblé
+        java.util.regex.Matcher continueMatcher = SECRET_CONTINUE_PATTERN.matcher(trimmed);
+        if (continueMatcher.matches()) {
+            String targetPhone = trimmed.substring("continue".length()).trim();
+
+            if (phoneNumber == null || phoneNumber.isBlank()) {
+                log.warn("SECRET_CONTINUE_REJECTED: vendorId={}, reason=NO_PHONE_NUMBER", vendorId);
+                return SecretCommandResult.notHandled();
+            }
+
+            // Vérifier que le numéro expéditeur appartient au vendeur (whitelist admin)
+            boolean phoneBelongsToVendor;
+            try {
+                phoneBelongsToVendor = vendorPhoneNumberRepository
+                        .findByVendorId(vendorId).stream()
+                        .anyMatch(vpn -> phoneNumber.equals(vpn.getPhoneNumber()));
+            } catch (Exception e) {
+                // H26: DB KO → safe default, ne pas intercepter
+                log.warn("SECRET_CONTINUE_DB_ERROR: vendorId={}, error={}",
+                        vendorId, e.getMessage());
+                return SecretCommandResult.notHandled();
+            }
+
+            if (!phoneBelongsToVendor) {
+                log.warn("SECRET_CONTINUE_REJECTED: vendorId={}, phone={}, reason=PHONE_NOT_VENDOR",
+                        vendorId, MaskingUtil.maskClientId(phoneNumber));
+                return SecretCommandResult.notHandled(); // Silencieux — ne pas exposer
+            }
+
+            // Démutage ciblé du client spécifié dans targetPhone
+            try {
+                muteStateService.clearMute(vendorId, targetPhone, "SECRET_COMMAND");
+                log.info("SECRET_CONTINUE_EXECUTED: vendorId={}, targetPhone={}, phone={}",
+                        vendorId, MaskingUtil.maskClientId(targetPhone),
+                        MaskingUtil.maskClientId(phoneNumber));
+            } catch (com.lepetitdumarche.exception.MuteStateNotFoundException e) {
+                // Aucun mute actif pour ce client — idempotent
+                log.info("SECRET_CONTINUE_NO_MUTE: vendorId={}, targetPhone={}, aucun mute actif",
+                        vendorId, MaskingUtil.maskClientId(targetPhone));
+            } catch (Exception e) {
+                log.error("SECRET_CONTINUE_FAILED: vendorId={}, targetPhone={}, error={}",
+                        vendorId, MaskingUtil.maskClientId(targetPhone), e.getMessage());
+                return SecretCommandResult.handled(
+                        "⚠️ Erreur lors du démutage. Réessayez.",
+                        "CONTINUE");
+            }
+
+            return SecretCommandResult.handled(
+                    "✅ Reprise du bot confirmée pour +237" + MaskingUtil.maskClientId(targetPhone)
+                            + ". Le bot répondra aux prochains messages de ce client.",
+                    "CONTINUE");
+        }
+
+        // Commande "admin" ou "menu" — forcer l'affichage du menu admin
+        java.util.regex.Matcher adminMatcher = ADMIN_MENU_PATTERN.matcher(trimmed);
+        if (adminMatcher.matches()) {
+            if (phoneNumber == null || phoneNumber.isBlank()) {
+                return SecretCommandResult.notHandled();
+            }
+
+            // Vérifier que l'expéditeur est admin whitelist
+            boolean isAdmin;
+            try {
+                isAdmin = vendorPhoneNumberRepository
+                        .findByVendorId(vendorId).stream()
+                        .anyMatch(vpn -> phoneNumber.equals(vpn.getPhoneNumber()));
+            } catch (Exception e) {
+                // H26: DB KO → safe default
+                log.warn("SECRET_ADMIN_DB_ERROR: vendorId={}, error={}",
+                        vendorId, e.getMessage());
+                return SecretCommandResult.notHandled();
+            }
+
+            if (!isAdmin) {
+                log.info("SECRET_ADMIN_REJECTED: vendorId={}, phone={}, reason=NOT_VENDOR_PHONE",
+                        vendorId, MaskingUtil.maskClientId(phoneNumber));
+                return SecretCommandResult.notHandled(); // Silencieux
+            }
+
+            log.info("SECRET_ADMIN_TRIGGERED: vendorId={}, phone={}",
+                    vendorId, MaskingUtil.maskClientId(phoneNumber));
+
+            // Le n8n routera vers l'endpoint admin session
+            return SecretCommandResult.handled("ADMIN_MENU_TRIGGER", "ADMIN_MENU");
+        }
+
+        return SecretCommandResult.notHandled();
     }
 
     // ──────────────────────────────────────────────
